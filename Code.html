@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACE Ambulance - Personeelsportal</title>
+    <style>
+        /* --- STIJLEN (CSS) --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1e1e1e; /* Donkere achtergrond */
+            color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 { text-align: center; color: #ff4757; } /* Rood accent voor Ambulance */
+
+        /* Zoekbalk */
+        #searchInput {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            border: none;
+            font-size: 16px;
+        }
+
+        /* Knoppen voor Tabbladen */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            padding: 10px 20px;
+            background-color: #333;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .tab-btn.active {
+            background-color: #ff4757; /* Actieve knop kleur */
+        }
+
+        /* Tabellen */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #2d2d2d;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #444;
+        }
+        th {
+            background-color: #ff4757;
+            color: white;
+        }
+        tr:hover { background-color: #3a3a3a; }
+
+        /* Verberg secties die niet actief zijn */
+        .content-section { display: none; }
+        .content-section.active { display: block; }
+
+        /* Labels voor sancties */
+        .badge-none { background-color: #2ecc71; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; }
+        .badge-warn { background-color: #e67e22; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🚑 ACE Ambulance Portal</h1>
+
+    <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Zoek op naam of nummer...">
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab('personeel')">Personeelslijst</button>
+        <button class="tab-btn" onclick="openTab('blacklist')">Zwarte Lijst</button>
+    </div>
+
+    <div id="personeel" class="content-section active">
+        <table id="personeelTable">
+            <thead>
+                <tr>
+                    <th>Dienstnummer</th>
+                    <th>Naam</th>
+                    <th>Rang</th>
+                    <th>Sancties</th>
+                </tr>
+            </thead>
+            <tbody id="personeelBody">
+                </tbody>
+        </table>
+    </div>
+
+    <div id="blacklist" class="content-section">
+        <table id="blacklistTable">
+            <thead>
+                <tr>
+                    <th>Naam</th>
+                    <th>Reden</th>
+                    <th>Door wie</th>
+                    <th>Tot Wanneer</th>
+                </tr>
+            </thead>
+            <tbody id="blacklistBody">
+                </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    /* =======================================================
+       HIERONDER KUN JE DE GEGEVENS AANPASSEN
+    =======================================================
+    */
+
+    // LIJST 1: Het Personeel
+    const personeelsData = [
+        { nr: "31-01", naam: "Jesse de Koekwous", rang: "Medisch Directeur", sanctie: "Geen" },
+        { nr: "31-03", naam: "Mary Jane", rang: "Medisch Directeur", sanctie: "Geen" },
+        { nr: "33-09", naam: "John Stone", rang: "Hoofd Geneeskundige", sanctie: "Geen" },
+        { nr: "33-10", naam: "Leo Gunner", rang: "Hoofd Geneeskundige", sanctie: "Geen" },
+        { nr: "36-21", naam: "Jack Dam", rang: "Arts", sanctie: "Geen" },
+        { nr: "39-68", naam: "Jories Keppless", rang: "Verpleegkundige", sanctie: "Geen" },
+        { nr: "39-68", naam: "Pablo Escobar", rang: "Broeder", sanctie: "Geen" },
+        { nr: "39-68", naam: "Pieter Boersma", rang: "Broeder", sanctie: "Geen" },
+        { nr: "39-68", naam: "Mario Cash", rang: "Broeder", sanctie: "Waarschuwing 1" },
+        { nr: "39-68", naam: "Robbe Debri", rang: "Broeder", sanctie: "Geen" },
+        { nr: "39-68", naam: "Peter Piet", rang: "In Opleiding", sanctie: "Geen" },
+        { nr: "39-68", naam: "Realnicky Oldenzaal", rang: "Opleiding", sanctie: "Geen" },
+        // KOPIEER EEN REGEL HIERBOVEN OM IEMAND TOE TE VOEGEN
+    ];
+
+    // LIJST 2: De Zwarte Lijst
+    const zwarteLijstData = [
+        { naam: "Akra", reden: "Onbekend", door: "Onbekend", tot: "Onbekend" },
+        { naam: "Mister Tballs (Jens)", reden: "Ongepast gedrag binnen dienst", door: "Jan", tot: "Permanent" },
+        { naam: "Bradley P", reden: "Kijk note", door: "Amber", tot: "Permanent" },
+    ];
+
+    /* =======================================================
+       HIERONDER HOEF JE NIETS AAN TE PASSEN (LOGICA)
+    =======================================================
+    */
+
+    // Functie om personeel in de tabel te zetten
+    function loadPersoneel() {
+        const table = document.getElementById("personeelBody");
+        table.innerHTML = "";
+        personeelsData.forEach(p => {
+            let badgeClass = p.sanctie === "Geen" ? "badge-none" : "badge-warn";
+            let row = `<tr>
+                <td>${p.nr}</td>
+                <td>${p.naam}</td>
+                <td>${p.rang}</td>
+                <td><span class="${badgeClass}">${p.sanctie}</span></td>
+            </tr>`;
+            table.innerHTML += row;
+        });
+    }
+
+    // Functie om zwarte lijst in de tabel te zetten
+    function loadBlacklist() {
+        const table = document.getElementById("blacklistBody");
+        table.innerHTML = "";
+        zwarteLijstData.forEach(z => {
+            let row = `<tr>
+                <td style="color: #ff6b6b; font-weight:bold;">${z.naam}</td>
+                <td>${z.reden}</td>
+                <td>${z.door}</td>
+                <td>${z.tot}</td>
+            </tr>`;
+            table.innerHTML += row;
+        });
+    }
+
+    // Functie om te schakelen tussen tabs
+    function openTab(tabName) {
+        document.querySelectorAll('.content-section').forEach(div => div.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        
+        document.getElementById(tabName).classList.add('active');
+        // Zet de knop op actief
+        event.target.classList.add('active');
+    }
+
+    // Zoekfunctie
+    function filterTable() {
+        let input = document.getElementById("searchInput").value.toUpperCase();
+        let activeTab = document.querySelector(".content-section.active table");
+        let tr = activeTab.getElementsByTagName("tr");
+
+        for (let i = 1; i < tr.length; i++) {
+            let text = tr[i].textContent || tr[i].innerText;
+            if (text.toUpperCase().indexOf(input) > -1) {
+                tr[i].style.display = "";
+            } else {
+                tr[i].style.display = "none";
+            }
+        }
+    }
+
+    // Starten bij het laden
+    loadPersoneel();
+    loadBlacklist();
+
+</script>
+
+</body>
+</html>
